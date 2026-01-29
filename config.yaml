@@ -1,0 +1,51 @@
+# AIタスクオーケストレーター 設定ファイル例
+# このファイルを config.yaml にコピーして使用してください
+
+version: "1.0"
+name: "シンプルなAI対話システム"
+description: "AIと対話するための基本的な設定"
+
+# AIエージェントの定義
+agents:
+  # Anthropic Claude Haiku（デフォルト：高速で軽量、コスト効率が良い）
+  - id: "claude-haiku"
+    name: "Claude Haiku"
+    type: "anthropic"
+    api_key: "${ANTHROPIC_API_KEY}"
+    model: "claude-3-5-haiku-20241022"
+    parameters:
+      temperature: 0.7
+      max_tokens: 2048
+  
+  # Anthropic Claude Sonnet（高品質が必要な場合）
+  - id: "claude-sonnet"
+    name: "Claude Sonnet"
+    type: "anthropic"
+    api_key: "${ANTHROPIC_API_KEY}"
+    model: "claude-sonnet-4-20250514"
+    parameters:
+      temperature: 0.7
+      max_tokens: 4096
+  
+  # OpenAI GPT-3.5 Turbo（OpenAIを使用する場合）
+  # - id: "gpt-3.5"
+  #   name: "GPT-3.5 Turbo"
+  #   type: "openai"
+  #   api_key: "${OPENAI_API_KEY}"
+  #   model: "gpt-3.5-turbo"
+  #   parameters:
+  #     temperature: 0.7
+  #     max_tokens: 1500
+  
+  # OpenAI GPT-4（OpenAIを使用する場合）
+  # - id: "gpt-4"
+  #   name: "GPT-4"
+  #   type: "openai"
+  #   api_key: "${OPENAI_API_KEY}"
+  #   model: "gpt-4"
+  #   parameters:
+  #     temperature: 0.7
+  #     max_tokens: 2000
+
+# タスクの定義（現在は使用しませんが、将来の拡張用）
+tasks: []
