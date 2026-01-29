@@ -8,6 +8,7 @@ import sys
 from src.config_loader import ConfigLoader
 from src.agent_manager import AgentManager
 from src.chat_interface import ChatInterface
+from src.task_orchestrator import TaskOrchestrator
 
 
 def print_banner():
@@ -21,12 +22,13 @@ def print_banner():
 def print_help():
     """ヘルプを表示"""
     print("\nコマンド:")
-    print("  /help      - このヘルプを表示")
-    print("  /agents    - 利用可能なエージェントを表示")
-    print("  /switch <id> - 使用するエージェントを切り替え")
-    print("  /clear     - 会話履歴をクリア")
-    print("  /history   - 会話履歴を表示")
-    print("  /exit      - 終了")
+    print("  /help         - このヘルプを表示")
+    print("  /agents        - 利用可能なエージェントを表示")
+    print("  /switch <id>   - 使用するエージェントを切り替え")
+    print("  /orchestrate   - オーケストレーションモード（タスクを分解して実行）")
+    print("  /clear         - 会話履歴をクリア")
+    print("  /history       - 会話履歴を表示")
+    print("  /exit          - 終了")
     print()
 
 
@@ -68,6 +70,20 @@ async def main():
     
     # チャットインターフェースの初期化
     chat = ChatInterface(agent_manager)
+    
+    # タスクオーケストレーターの初期化（プランナーとエグゼキューターが存在する場合）
+    orchestrator = None
+    try:
+        planner_id = "planner"
+        executor_ids = ["executor-1", "executor-2", "executor-3"]
+        
+        # プランナーとエグゼキューターが存在するか確認
+        if (agent_manager.get_agent(planner_id) and 
+            all(agent_manager.get_agent(eid) for eid in executor_ids)):
+            orchestrator = TaskOrchestrator(agent_manager, planner_id, executor_ids)
+            print("✓ タスクオーケストレーターを初期化しました\n")
+    except Exception as e:
+        print(f"⚠ オーケストレーターの初期化をスキップ: {str(e)}\n")
     
     # デフォルトエージェントの設定（コスト効率の良いHaikuを優先）
     available_agents = chat.get_available_agents()
@@ -127,6 +143,42 @@ async def main():
                             print(f"\n✓ エージェントを切り替えました: {agent_name}\n")
                         else:
                             print(f"エラー: エージェント '{agent_id}' が見つかりません。\n")
+                
+                elif command == '/orchestrate':
+                    if not orchestrator:
+                        print("\nエラー: オーケストレーターが初期化されていません。")
+                        print("config.yamlでプランナー（planner）と実行者（executor-1, executor-2, executor-3）を設定してください。\n")
+                    else:
+                        print("\n" + "=" * 60)
+                        print("オーケストレーションモード")
+                        print("=" * 60)
+                        print("\nタスクを入力してください（複数のエージェントが協力して実行します）")
+                        print("終了するには 'exit' と入力してください\n")
+                        
+                        while True:
+                            task_input = input("タスク: ").strip()
+                            if not task_input:
+                                continue
+                            if task_input.lower() == 'exit':
+                                print("\nオーケストレーションモードを終了します。\n")
+                                break
+                            
+                            try:
+                                summary = await orchestrator.execute(task_input)
+                                
+                                print("\n" + "=" * 60)
+                                print("実行結果サマリー")
+                                print("=" * 60)
+                                print(f"タスク: {summary['user_task']}")
+                                print(f"サブタスク数: {summary['total_tasks']}")
+                                print(f"完了: {summary['completed']}, 失敗: {summary['failed']}")
+                                print(f"実行時間: {summary['duration_seconds']:.2f}秒")
+                                print("\n統合結果:")
+                                print("-" * 60)
+                                print(summary['combined_result'])
+                                print("=" * 60 + "\n")
+                            except Exception as e:
+                                print(f"\nエラー: {str(e)}\n")
                 
                 elif command == '/clear':
                     chat.clear_history()
