@@ -11,79 +11,79 @@ agents:
   - id: "planner"
     name: "タスクプランナー"
     type: "anthropic"
-    api_key: "${ANTHROPIC_API_KEY}"
-    model: "claude-3-5-haiku-20241022"
+    model: "claude-sonnet-4-5-20250929"
     parameters:
       temperature: 0.7
-      max_tokens: 2048
+      max_tokens: 4096
   
   # タスクエグゼキューター（実行者AI）- タスクを実行する
   - id: "executor-1"
     name: "実行者1"
     type: "anthropic"
-    api_key: "${ANTHROPIC_API_KEY}"
-    model: "claude-3-5-haiku-20241022"
+    model: "claude-sonnet-4-5-20250929"
     parameters:
       temperature: 0.7
-      max_tokens: 2048
+      max_tokens: 4096
   
   - id: "executor-2"
     name: "実行者2"
     type: "anthropic"
-    api_key: "${ANTHROPIC_API_KEY}"
-    model: "claude-3-5-haiku-20241022"
+    model: "claude-sonnet-4-5-20250929"
     parameters:
       temperature: 0.7
-      max_tokens: 2048
+      max_tokens: 4096
   
   - id: "executor-3"
     name: "実行者3"
     type: "anthropic"
-    api_key: "${ANTHROPIC_API_KEY}"
-    model: "claude-3-5-haiku-20241022"
+    model: "claude-sonnet-4-5-20250929"
     parameters:
       temperature: 0.7
-      max_tokens: 2048
+      max_tokens: 4096
   
   # 通常の対話用エージェント（オプション）
   - id: "claude-haiku"
     name: "Claude Haiku"
     type: "anthropic"
-    api_key: "${ANTHROPIC_API_KEY}"
-    model: "claude-3-5-haiku-20241022"
+    model: "claude-sonnet-4-5-20250929"
     parameters:
       temperature: 0.7
-      max_tokens: 2048
+      max_tokens: 4096
   
   # Anthropic Claude Sonnet（高品質が必要な場合）
   # - id: "claude-sonnet"
   #   name: "Claude Sonnet"
   #   type: "anthropic"
-  #   api_key: "${ANTHROPIC_API_KEY}"
   #   model: "claude-sonnet-4-20250514"
   #   parameters:
   #     temperature: 0.7
   #     max_tokens: 4096
   
-  # OpenAI GPT-3.5 Turbo（OpenAIを使用する場合）
+  # OpenAI（OPENAI_API_KEY を環境変数に設定）
   # - id: "gpt-3.5"
   #   name: "GPT-3.5 Turbo"
   #   type: "openai"
-  #   api_key: "${OPENAI_API_KEY}"
   #   model: "gpt-3.5-turbo"
   #   parameters:
   #     temperature: 0.7
   #     max_tokens: 1500
   
-  # OpenAI GPT-4（OpenAIを使用する場合）
   # - id: "gpt-4"
   #   name: "GPT-4"
   #   type: "openai"
-  #   api_key: "${OPENAI_API_KEY}"
   #   model: "gpt-4"
   #   parameters:
   #     temperature: 0.7
   #     max_tokens: 2000
+  
+  # Gemini（GOOGLE_API_KEY を環境変数に設定）
+  # - id: "gemini-flash"
+  #   name: "Gemini Flash"
+  #   type: "gemini"
+  #   model: "gemini-1.5-flash"
+  #   parameters:
+  #     temperature: 0.7
+  #     max_tokens: 2048
 
 # タスクの定義（現在は使用しませんが、将来の拡張用）
 tasks: []

@@ -1,6 +1,6 @@
 """
 AIエージェント管理モジュール
-複数のAIプロバイダー（OpenAI、Anthropic等）を統一的に扱う
+複数のAIプロバイダー（OpenAI、Anthropic、Gemini等）を統一的に扱う
 """
 
 import os
@@ -8,6 +8,20 @@ from typing import Dict, Optional, Any
 from abc import ABC, abstractmethod
 import openai
 from anthropic import Anthropic
+
+try:
+    from google import genai
+    from google.genai import types as genai_types
+except ImportError:
+    genai = None
+    genai_types = None
+
+# type ごとのAPIキー用環境変数名（api_key は指定せず、ここから取得）
+DEFAULT_API_KEY_ENV: Dict[str, str] = {
+    "openai": "OPENAI_API_KEY",
+    "anthropic": "ANTHROPIC_API_KEY",
+    "gemini": "GOOGLE_API_KEY",
+}
 
 
 class BaseAgent(ABC):
@@ -128,6 +142,50 @@ class AnthropicAgent(BaseAgent):
         return text
 
 
+class GeminiAgent(BaseAgent):
+    """Google Gemini エージェント（google-genai SDK 使用）"""
+
+    def __init__(self, agent_id: str, name: str, model: str, api_key: str, **kwargs):
+        super().__init__(agent_id, name, model, **kwargs)
+        if genai is None:
+            raise ImportError("Gemini を使用するには pip install google-genai が必要です")
+        self._client = genai.Client(api_key=api_key)
+
+    def _build_generate_config(self) -> Optional[Any]:
+        """parameters から GenerateContentConfig を構築（genai 未導入時は None）"""
+        if not self.parameters or genai_types is None:
+            return None
+        return genai_types.GenerateContentConfig(
+            max_output_tokens=self.parameters.get("max_tokens", 2048),
+            temperature=self.parameters.get("temperature", 0.7),
+        )
+
+    async def chat_with_usage(self, prompt: str, **kwargs) -> tuple[str, Dict[str, int]]:
+        """
+        Gemini APIを呼び出して応答とトークン使用量を取得
+        
+        Returns:
+            (応答テキスト, トークン使用量辞書)
+        """
+        config = self._build_generate_config()
+        response = await self._client.aio.models.generate_content(
+            model=self.model,
+            contents=prompt,
+            config=config,
+        )
+        text = response.text or ""
+        usage_meta = getattr(response, "usage_metadata", None) or {}
+        input_tokens = getattr(usage_meta, "prompt_token_count", 0) or 0
+        output_tokens = getattr(usage_meta, "candidates_token_count", 0) or 0
+        usage = {"input_tokens": input_tokens, "output_tokens": output_tokens}
+        return text, usage
+
+    async def chat(self, prompt: str, **kwargs) -> str:
+        """Gemini APIを呼び出して応答を取得"""
+        text, _ = await self.chat_with_usage(prompt, **kwargs)
+        return text
+
+
 class AgentManager:
     """AIエージェントの管理クラス"""
     
@@ -139,12 +197,13 @@ class AgentManager:
         agent_id = agent_config['id']
         agent_type = agent_config['type'].lower()
         
-        # 環境変数からAPIキーを取得
-        api_key_env = agent_config.get('api_key', '').replace('${', '').replace('}', '')
-        api_key = os.getenv(api_key_env) or agent_config.get('api_key', '')
-        
+        # APIキーは type に応じた環境変数
+        env_var = DEFAULT_API_KEY_ENV.get(agent_type)
+        if not env_var:
+            raise ValueError(f"サポートされていないエージェントタイプ: {agent_type}")
+        api_key = (os.getenv(env_var) or '').strip()
         if not api_key:
-            raise ValueError(f"エージェント '{agent_id}' のAPIキーが設定されていません")
+            raise ValueError(f"エージェント '{agent_id}' のAPIキーが設定されていません（環境変数 {env_var} を設定してください）")
         
         # エージェントタイプに応じてインスタンスを作成
         if agent_type == 'openai':
@@ -160,6 +219,14 @@ class AgentManager:
                 agent_id=agent_id,
                 name=agent_config.get('name', agent_id),
                 model=agent_config.get('model', 'claude-3-haiku-20240307'),
+                api_key=api_key,
+                parameters=agent_config.get('parameters', {})
+            )
+        elif agent_type == 'gemini':
+            agent = GeminiAgent(
+                agent_id=agent_id,
+                name=agent_config.get('name', agent_id),
+                model=agent_config.get('model', 'gemini-1.5-flash'),
                 api_key=api_key,
                 parameters=agent_config.get('parameters', {})
             )

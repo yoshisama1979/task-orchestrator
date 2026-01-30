@@ -173,6 +173,16 @@ async def main():
                                 print(f"サブタスク数: {summary['total_tasks']}")
                                 print(f"完了: {summary['completed']}, 失敗: {summary['failed']}")
                                 print(f"実行時間: {summary['duration_seconds']:.2f}秒")
+                                
+                                # コスト情報を表示
+                                if 'cost' in summary:
+                                    cost_info = summary['cost']
+                                    print(f"\nコスト情報:")
+                                    print(f"  入力トークン: {cost_info['total_input_tokens']:,}")
+                                    print(f"  出力トークン: {cost_info['total_output_tokens']:,}")
+                                    print(f"  合計トークン: {cost_info['total_tokens']:,}")
+                                    print(f"  総費用: {cost_info['formatted_cost']}")
+                                
                                 print("\n統合結果:")
                                 print("-" * 60)
                                 print(summary['combined_result'])
