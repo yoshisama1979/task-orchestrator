@@ -15,20 +15,20 @@ class TestGeminiAgentRegistration(unittest.TestCase):
 
     def test_register_gemini_agent_success(self):
         """
-        Given: 設定に id, name, type: gemini, model が含まれる、GOOGLE_API_KEY が環境変数に設定されている
+        Given: 設定に id, name, type: gemini, model が含まれる、GEMINI_API_KEY が環境変数に設定されている
         When: AgentManager.register_agent(agent_config) を実行する
         Then: 例外が発生しない。get_agent で取得できる。BaseAgent のインスタンスである。
         """
         mock_genai = MagicMock()
         mock_genai.Client.return_value = MagicMock()
         with patch("src.agent_manager.genai", mock_genai):
-            with patch.dict("os.environ", {"GOOGLE_API_KEY": "test-api-key"}, clear=False):
+            with patch.dict("os.environ", {"GEMINI_API_KEY": "test-api-key"}, clear=False):
                 manager = AgentManager()
                 agent_config = {
                     "id": "gemini-test",
                     "name": "Gemini Test",
                     "type": "gemini",
-                    "model": "gemini-1.5-flash",
+                    "model": "gemini-2.5-flash",
                     "parameters": {},
                 }
                 manager.register_agent(agent_config)
@@ -42,17 +42,17 @@ class TestGeminiAgentNoApiKey(unittest.TestCase):
 
     def test_register_gemini_agent_fails_without_api_key(self):
         """
-        Given: type: gemini、環境変数 GOOGLE_API_KEY が未設定
+        Given: type: gemini、環境変数 GEMINI_API_KEY が未設定
         When: AgentManager.register_agent(agent_config) を実行する
         Then: ValueError が発生し、メッセージに API キー未設定の旨が含まれる
         """
-        with patch.dict("os.environ", {"GOOGLE_API_KEY": ""}, clear=False):
+        with patch.dict("os.environ", {"GEMINI_API_KEY": ""}, clear=False):
             manager = AgentManager()
             agent_config = {
                 "id": "gemini-no-key",
                 "name": "Gemini No Key",
                 "type": "gemini",
-                "model": "gemini-1.5-flash",
+                "model": "gemini-2.5-flash",
                 "parameters": {},
             }
             with self.assertRaises(ValueError) as ctx:
@@ -78,13 +78,13 @@ class TestGeminiAgentChat(unittest.TestCase):
         )
         mock_genai.Client.return_value = mock_client
         with patch("src.agent_manager.genai", mock_genai):
-            with patch.dict("os.environ", {"GOOGLE_API_KEY": "test-key"}, clear=False):
+            with patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"}, clear=False):
                 manager = AgentManager()
                 manager.register_agent({
                     "id": "gemini-chat",
                     "name": "Gemini Chat",
                     "type": "gemini",
-                    "model": "gemini-1.5-flash",
+                    "model": "gemini-2.5-flash",
                     "parameters": {},
                 })
                 agent = manager.get_agent("gemini-chat")
@@ -113,13 +113,13 @@ class TestGeminiAgentChatWithUsage(unittest.TestCase):
         mock_client.aio.models.generate_content = AsyncMock(return_value=mock_response)
         mock_genai.Client.return_value = mock_client
         with patch("src.agent_manager.genai", mock_genai):
-            with patch.dict("os.environ", {"GOOGLE_API_KEY": "test-key"}, clear=False):
+            with patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"}, clear=False):
                 manager = AgentManager()
                 manager.register_agent({
                     "id": "gemini-usage",
                     "name": "Gemini Usage",
                     "type": "gemini",
-                    "model": "gemini-1.5-flash",
+                    "model": "gemini-2.5-flash",
                     "parameters": {},
                 })
                 agent = manager.get_agent("gemini-usage")
@@ -149,13 +149,13 @@ class TestGeminiAgentApiError(unittest.TestCase):
         )
         mock_genai.Client.return_value = mock_client
         with patch("src.agent_manager.genai", mock_genai):
-            with patch.dict("os.environ", {"GOOGLE_API_KEY": "bad-key"}, clear=False):
+            with patch.dict("os.environ", {"GEMINI_API_KEY": "bad-key"}, clear=False):
                 manager = AgentManager()
                 manager.register_agent({
                     "id": "gemini-error",
                     "name": "Gemini Error",
                     "type": "gemini",
-                    "model": "gemini-1.5-flash",
+                    "model": "gemini-2.5-flash",
                     "parameters": {},
                 })
                 agent = manager.get_agent("gemini-error")

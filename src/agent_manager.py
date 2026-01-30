@@ -20,7 +20,7 @@ except ImportError:
 DEFAULT_API_KEY_ENV: Dict[str, str] = {
     "openai": "OPENAI_API_KEY",
     "anthropic": "ANTHROPIC_API_KEY",
-    "gemini": "GOOGLE_API_KEY",
+    "gemini": "GEMINI_API_KEY",
 }
 
 
@@ -186,6 +186,21 @@ class GeminiAgent(BaseAgent):
         return text
 
 
+def _get_api_key_from_env(agent_type: str) -> tuple[str, str]:
+    """
+    type に応じた環境変数からAPIキーを取得する。
+    Returns:
+        (api_key, error_hint) キーが空のときのエラーメッセージ用ヒント
+    """
+    agent_type = agent_type.lower()
+    env_var = DEFAULT_API_KEY_ENV.get(agent_type)
+    if not env_var:
+        return "", f"サポートされていないエージェントタイプ: {agent_type}"
+    api_key = (os.getenv(env_var) or "").strip()
+    hint = f"環境変数 {env_var} を設定してください"
+    return api_key, hint
+
+
 class AgentManager:
     """AIエージェントの管理クラス"""
     
@@ -197,13 +212,11 @@ class AgentManager:
         agent_id = agent_config['id']
         agent_type = agent_config['type'].lower()
         
-        # APIキーは type に応じた環境変数
-        env_var = DEFAULT_API_KEY_ENV.get(agent_type)
-        if not env_var:
-            raise ValueError(f"サポートされていないエージェントタイプ: {agent_type}")
-        api_key = (os.getenv(env_var) or '').strip()
+        api_key, key_hint = _get_api_key_from_env(agent_type)
         if not api_key:
-            raise ValueError(f"エージェント '{agent_id}' のAPIキーが設定されていません（環境変数 {env_var} を設定してください）")
+            if "サポートされていない" in key_hint:
+                raise ValueError(key_hint)
+            raise ValueError(f"エージェント '{agent_id}' のAPIキーが設定されていません（{key_hint}）")
         
         # エージェントタイプに応じてインスタンスを作成
         if agent_type == 'openai':
@@ -226,7 +239,7 @@ class AgentManager:
             agent = GeminiAgent(
                 agent_id=agent_id,
                 name=agent_config.get('name', agent_id),
-                model=agent_config.get('model', 'gemini-1.5-flash'),
+                model=agent_config.get('model', 'gemini-2.5-flash'),
                 api_key=api_key,
                 parameters=agent_config.get('parameters', {})
             )
