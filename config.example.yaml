@@ -10,8 +10,8 @@ agents:
   # タスクプランナー（設計者AI）- タスクを分解する
   - id: "planner"
     name: "タスクプランナー"
-    type: "anthropic"
-    model: "claude-3-5-haiku-20241022"
+    type: "gemini"
+    model: "gemini-2.5-flash"
     parameters:
       temperature: 0.7
       max_tokens: 2048
@@ -27,16 +27,16 @@ agents:
   
   - id: "executor-2"
     name: "実行者2"
-    type: "anthropic"
-    model: "claude-3-5-haiku-20241022"
+    type: "gemini"
+    model: "gemini-2.5-flash"
     parameters:
       temperature: 0.7
       max_tokens: 2048
   
   - id: "executor-3"
     name: "実行者3"
-    type: "anthropic"
-    model: "claude-3-5-haiku-20241022"
+    type: "gemini"
+    model: "gemini-2.5-flash"
     parameters:
       temperature: 0.7
       max_tokens: 2048
