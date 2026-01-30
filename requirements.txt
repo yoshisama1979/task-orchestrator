@@ -12,3 +12,10 @@ aiohttp>=3.9.0
 
 # ログとユーティリティ
 python-dotenv>=1.0.0
+
+# Gemini（Google Gen AI）
+google-genai>=1.0.0
+
+# テスト
+pytest>=7.0.0
+pytest-asyncio>=0.21.0
