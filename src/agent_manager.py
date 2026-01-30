@@ -23,6 +23,17 @@ class BaseAgent(ABC):
     async def chat(self, prompt: str, **kwargs) -> str:
         """AIと対話する"""
         pass
+    
+    async def chat_with_usage(self, prompt: str, **kwargs) -> tuple[str, Dict[str, int]]:
+        """
+        AIと対話してトークン使用量も取得（デフォルト実装）
+        
+        Returns:
+            (応答テキスト, トークン使用量辞書)
+        """
+        # デフォルト実装: chatを呼び出して使用量0を返す
+        response = await self.chat(prompt, **kwargs)
+        return response, {'input_tokens': 0, 'output_tokens': 0}
 
 
 class OpenAIAgent(BaseAgent):
@@ -84,6 +95,61 @@ class AnthropicAgent(BaseAgent):
                 return response.content[0].text
             else:
                 return "応答が空でした。"
+        except Exception as e:
+            error_msg = str(e)
+            # エラーメッセージをより分かりやすく
+            if "credit balance" in error_msg.lower() or "too low" in error_msg.lower():
+                raise Exception(
+                    "Anthropic APIのクレジット残高が不足しています。\n"
+                    "Anthropic Console (https://console.anthropic.com/) でクレジットを追加してください。\n"
+                    f"詳細: {error_msg}"
+                )
+            elif "api key" in error_msg.lower() or "authentication" in error_msg.lower():
+                raise Exception(
+                    "Anthropic APIキーが無効です。\n"
+                    ".envファイルのANTHROPIC_API_KEYが正しく設定されているか確認してください。\n"
+                    f"詳細: {error_msg}"
+                )
+            else:
+                raise Exception(f"Anthropic API呼び出しエラー: {error_msg}")
+    
+    async def chat_with_usage(self, prompt: str, **kwargs) -> tuple[str, Dict[str, int]]:
+        """
+        Anthropic APIを呼び出して応答とトークン使用量を取得
+        
+        Returns:
+            (応答テキスト, トークン使用量辞書)
+        """
+        try:
+            # パラメータをマージ
+            params = {**self.parameters, **kwargs}
+            
+            # Anthropic APIのパラメータを構築
+            api_params = {
+                "model": self.model,
+                "max_tokens": params.get('max_tokens', 1024),
+                "messages": [
+                    {"role": "user", "content": prompt}
+                ]
+            }
+            
+            # temperatureパラメータが指定されている場合は追加
+            if 'temperature' in params:
+                api_params['temperature'] = params['temperature']
+            
+            response = self.client.messages.create(**api_params)
+            
+            # トークン使用量を取得
+            usage = {
+                'input_tokens': response.usage.input_tokens,
+                'output_tokens': response.usage.output_tokens
+            }
+            
+            # 応答テキストを取得
+            if response.content and len(response.content) > 0:
+                return response.content[0].text, usage
+            else:
+                return "応答が空でした。", usage
         except Exception as e:
             error_msg = str(e)
             # エラーメッセージをより分かりやすく

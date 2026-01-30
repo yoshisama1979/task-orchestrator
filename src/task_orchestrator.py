@@ -9,6 +9,7 @@ from datetime import datetime
 from src.agent_manager import AgentManager
 from src.task_planner import TaskPlanner
 from src.task_executor import TaskExecutor
+from src.cost_tracker import CostTracker, TokenUsage
 
 
 class TaskOrchestrator:
@@ -43,6 +44,7 @@ class TaskOrchestrator:
             raise ValueError("実行者エージェントが設定されていません")
         
         self.execution_history: List[Dict[str, Any]] = []
+        self.cost_tracker = CostTracker(input_cost_per_mtok=3.0, output_cost_per_mtok=15.0)
     
     async def execute(self, user_task: str) -> Dict[str, Any]:
         """
@@ -62,12 +64,17 @@ class TaskOrchestrator:
         print(f"{'='*60}")
         
         try:
-            tasks = await self.planner.plan_tasks(user_task, len(self.executors))
+            tasks, planner_usage = await self.planner.plan_tasks(user_task, len(self.executors))
             
             if not tasks:
                 raise ValueError("プランナーがタスクを生成できませんでした")
             
-            print(f"\n[プランナー] ✓ {len(tasks)}個のサブタスクを作成しました:\n")
+            # プランナーのコストを記録
+            planner_cost = self.cost_tracker.add_usage("planner", planner_usage)
+            print(f"\n[プランナー] ✓ {len(tasks)}個のサブタスクを作成しました")
+            print(f"  [コスト] 入力: {planner_usage.input_tokens:,}トークン, 出力: {planner_usage.output_tokens:,}トークン")
+            print(f"  [費用] {self.cost_tracker.cost_info.format_cost(planner_cost)}\n")
+            
             for i, task in enumerate(tasks, 1):
                 task_id = task.get('id', f'task-{i}')
                 description = task.get('description', '説明なし')
@@ -126,7 +133,15 @@ class TaskOrchestrator:
                 result = await executor.execute_task(task)
                 status_icon = "✓" if result['status'] == 'completed' else "✗"
                 status_text = "完了" if result['status'] == 'completed' else "失敗"
+                
+                # トークン使用量とコストを記録
+                usage = result.get('usage', TokenUsage())
+                executor_cost = self.cost_tracker.add_usage(result['executor_id'], usage, task_id)
+                
                 print(f"  [{executor.executor_id}] {status_icon} タスク '{task_id}' {status_text}")
+                if usage.total_tokens > 0:
+                    print(f"      [コスト] {usage.input_tokens:,}+{usage.output_tokens:,}トークン = {self.cost_tracker.cost_info.format_cost(executor_cost)}")
+                
                 return result
             except Exception as e:
                 print(f"  [{executor.executor_id}] ✗ タスク '{task_id}' エラー: {str(e)}")
@@ -164,6 +179,9 @@ class TaskOrchestrator:
             for r in results
         ])
         
+        # コストサマリーを取得
+        cost_summary = self.cost_tracker.get_summary()
+        
         return {
             "user_task": user_task,
             "total_tasks": len(tasks),
@@ -171,9 +189,24 @@ class TaskOrchestrator:
             "failed": failed,
             "duration_seconds": duration,
             "results": results,
-            "combined_result": combined_result
+            "combined_result": combined_result,
+            "cost": {
+                "total_input_tokens": cost_summary['total_input_tokens'],
+                "total_output_tokens": cost_summary['total_output_tokens'],
+                "total_tokens": cost_summary['total_tokens'],
+                "total_cost": cost_summary['total_cost'],
+                "formatted_cost": cost_summary['formatted_cost']
+            }
         }
     
     def get_execution_history(self) -> List[Dict[str, Any]]:
         """実行履歴を取得"""
         return self.execution_history.copy()
+    
+    def get_cost_summary(self) -> Dict[str, Any]:
+        """コストサマリーを取得"""
+        return self.cost_tracker.get_summary()
+    
+    def reset_cost_tracker(self) -> None:
+        """コストトラッカーをリセット"""
+        self.cost_tracker.reset()

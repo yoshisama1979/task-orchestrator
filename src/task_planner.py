@@ -5,17 +5,19 @@
 
 import json
 import re
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Tuple
 from src.agent_manager import BaseAgent
+from src.cost_tracker import TokenUsage
+from src.agent_caller_base import AgentCallerBase
 
 
-class TaskPlanner:
+class TaskPlanner(AgentCallerBase):
     """タスクを分解するプランナー"""
     
     def __init__(self, planner_agent: BaseAgent):
         self.planner_agent = planner_agent
     
-    async def plan_tasks(self, user_task: str, num_executors: int = 3) -> List[Dict[str, Any]]:
+    async def plan_tasks(self, user_task: str, num_executors: int = 3) -> Tuple[List[Dict[str, Any]], TokenUsage]:
         """
         ユーザーのタスクを複数のサブタスクに分解
         
@@ -58,7 +60,8 @@ class TaskPlanner:
 - 必ず{num_executors}個のタスクを作成してください
 """
         
-        response = await self.planner_agent.chat(planning_prompt)
+        # エージェントを呼び出し（基底クラスで応答と使用量を取得）
+        response, usage = await self._call_agent_with_usage(self.planner_agent, planning_prompt)
         
         # JSONを抽出
         tasks = self._parse_json_response(response)
@@ -80,7 +83,7 @@ class TaskPlanner:
         if len(tasks) != num_executors:
             print(f"警告: プランナーが{len(tasks)}個のタスクを生成しましたが、{num_executors}個の実行者が利用可能です。")
         
-        return tasks
+        return tasks, usage
     
     def _parse_json_response(self, response: str) -> List[Dict[str, Any]]:
         """AIの応答からJSONを抽出"""

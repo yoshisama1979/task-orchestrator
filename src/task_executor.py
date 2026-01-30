@@ -5,9 +5,11 @@
 
 from typing import Dict, Any, Optional
 from src.agent_manager import BaseAgent
+from src.cost_tracker import TokenUsage
+from src.agent_caller_base import AgentCallerBase
 
 
-class TaskExecutor:
+class TaskExecutor(AgentCallerBase):
     """タスクを実行するエグゼキューター"""
     
     def __init__(self, executor_id: str, executor_agent: BaseAgent):
@@ -41,14 +43,16 @@ class TaskExecutor:
         execution_prompt += "\nタスクを完了し、結果を報告してください。"
         
         try:
-            result = await self.executor_agent.chat(execution_prompt)
+            # エージェントを呼び出し（基底クラスで応答と使用量を取得）
+            result, usage = await self._call_agent_with_usage(self.executor_agent, execution_prompt)
             
             return {
                 "task_id": task_id,
                 "executor_id": self.executor_id,
                 "status": "completed",
                 "result": result,
-                "task_description": task_description
+                "task_description": task_description,
+                "usage": usage
             }
         
         except Exception as e:
@@ -57,5 +61,6 @@ class TaskExecutor:
                 "executor_id": self.executor_id,
                 "status": "failed",
                 "result": f"エラー: {str(e)}",
-                "task_description": task_description
+                "task_description": task_description,
+                "usage": TokenUsage()  # エラー時は使用量0
             }
