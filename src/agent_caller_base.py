@@ -32,8 +32,5 @@ class AgentCallerBase:
             (応答内容, トークン使用量)
         """
         response, usage_dict = await agent.chat_with_usage(prompt, **kwargs)
-        usage = TokenUsage(
-            input_tokens=usage_dict.get('input_tokens', 0),
-            output_tokens=usage_dict.get('output_tokens', 0)
-        )
+        usage = TokenUsage.from_dict(usage_dict)
         return response, usage

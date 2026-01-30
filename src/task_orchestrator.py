@@ -4,12 +4,18 @@
 """
 
 import asyncio
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any
 from datetime import datetime
+
 from src.agent_manager import AgentManager
 from src.task_planner import TaskPlanner
 from src.task_executor import TaskExecutor
 from src.cost_tracker import CostTracker, TokenUsage
+from src.constants import (
+    DEFAULT_INPUT_COST_PER_MTOK,
+    DEFAULT_OUTPUT_COST_PER_MTOK,
+    SEPARATOR_LENGTH,
+)
 
 
 class TaskOrchestrator:
@@ -44,7 +50,11 @@ class TaskOrchestrator:
             raise ValueError("実行者エージェントが設定されていません")
         
         self.execution_history: List[Dict[str, Any]] = []
-        self.cost_tracker = CostTracker(input_cost_per_mtok=3.0, output_cost_per_mtok=15.0)
+        self.cost_tracker = CostTracker(
+            input_cost_per_mtok=DEFAULT_INPUT_COST_PER_MTOK,
+            output_cost_per_mtok=DEFAULT_OUTPUT_COST_PER_MTOK,
+        )
+        self._sep = "=" * SEPARATOR_LENGTH
     
     async def execute(self, user_task: str) -> Dict[str, Any]:
         """
@@ -59,9 +69,9 @@ class TaskOrchestrator:
         start_time = datetime.now()
         
         # 1. タスクの計画
-        print(f"\n{'='*60}")
-        print(f"[プランナー] タスクを分解中...")
-        print(f"{'='*60}")
+        print(f"\n{self._sep}")
+        print("[プランナー] タスクを分解中...")
+        print(self._sep)
         
         try:
             tasks, planner_usage = await self.planner.plan_tasks(user_task, len(self.executors))
@@ -86,9 +96,9 @@ class TaskOrchestrator:
             raise
         
         # 2. タスクの実行（並列）
-        print(f"\n{'='*60}")
+        print(f"\n{self._sep}")
         print(f"[実行者] {len(self.executors)}個のエージェントでタスクを実行中...")
-        print(f"{'='*60}\n")
+        print(f"{self._sep}\n")
         
         try:
             task_results = await self._execute_tasks_parallel(tasks)
@@ -97,9 +107,9 @@ class TaskOrchestrator:
             raise
         
         # 3. 結果の統合
-        print(f"\n{'='*60}")
-        print(f"[統合] 結果を統合中...")
-        print(f"{'='*60}")
+        print(f"\n{self._sep}")
+        print("[統合] 結果を統合中...")
+        print(self._sep)
         
         summary = self._create_summary(user_task, tasks, task_results, start_time)
         
@@ -150,7 +160,8 @@ class TaskOrchestrator:
                     "executor_id": executor.executor_id,
                     "status": "failed",
                     "result": f"実行エラー: {str(e)}",
-                    "task_description": task.get('description', '')
+                    "task_description": task.get('description', ''),
+                    "usage": TokenUsage(),
                 }
         
         # タスクと実行者をマッチング（ラウンドロビン）

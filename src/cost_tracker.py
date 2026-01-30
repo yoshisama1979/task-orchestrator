@@ -3,9 +3,11 @@
 トークン使用量と費用を計算・追跡する
 """
 
-from typing import Dict, Any
-from dataclasses import dataclass, field
+from typing import Dict, Any, Optional
+from dataclasses import dataclass
 from datetime import datetime
+
+from src.constants import DEFAULT_INPUT_COST_PER_MTOK, DEFAULT_OUTPUT_COST_PER_MTOK
 
 
 @dataclass
@@ -13,6 +15,16 @@ class TokenUsage:
     """トークン使用量"""
     input_tokens: int = 0
     output_tokens: int = 0
+    
+    @classmethod
+    def from_dict(cls, d: Dict[str, int]) -> "TokenUsage":
+        """API応答の usage 辞書から TokenUsage を生成"""
+        if not d:
+            return cls()
+        return cls(
+            input_tokens=d.get("input_tokens", 0),
+            output_tokens=d.get("output_tokens", 0),
+        )
     
     @property
     def total_tokens(self) -> int:
@@ -30,8 +42,8 @@ class TokenUsage:
 @dataclass
 class CostInfo:
     """費用情報"""
-    input_cost_per_mtok: float = 3.0  # $3/MTok
-    output_cost_per_mtok: float = 15.0  # $15/MTok
+    input_cost_per_mtok: float = DEFAULT_INPUT_COST_PER_MTOK
+    output_cost_per_mtok: float = DEFAULT_OUTPUT_COST_PER_MTOK
     
     def calculate_cost(self, usage: TokenUsage) -> float:
         """
@@ -60,7 +72,11 @@ class CostInfo:
 class CostTracker:
     """コスト追跡クラス"""
     
-    def __init__(self, input_cost_per_mtok: float = 3.0, output_cost_per_mtok: float = 15.0):
+    def __init__(
+        self,
+        input_cost_per_mtok: float = DEFAULT_INPUT_COST_PER_MTOK,
+        output_cost_per_mtok: float = DEFAULT_OUTPUT_COST_PER_MTOK,
+    ):
         """
         初期化
         
@@ -72,7 +88,12 @@ class CostTracker:
         self.total_usage = TokenUsage()
         self.usage_history: list[Dict[str, Any]] = []
     
-    def add_usage(self, agent_id: str, usage: TokenUsage, task_id: str = None) -> float:
+    def add_usage(
+        self,
+        agent_id: str,
+        usage: TokenUsage,
+        task_id: Optional[str] = None,
+    ) -> float:
         """
         トークン使用量を追加
         

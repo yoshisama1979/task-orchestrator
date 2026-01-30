@@ -5,10 +5,11 @@
 
 import json
 import re
-from typing import List, Dict, Any, Optional, Tuple
+from typing import List, Dict, Any, Tuple
 from src.agent_manager import BaseAgent
 from src.cost_tracker import TokenUsage
 from src.agent_caller_base import AgentCallerBase
+from src.constants import SEPARATOR_LENGTH
 
 
 class TaskPlanner(AgentCallerBase):
@@ -17,18 +18,10 @@ class TaskPlanner(AgentCallerBase):
     def __init__(self, planner_agent: BaseAgent):
         self.planner_agent = planner_agent
     
-    async def plan_tasks(self, user_task: str, num_executors: int = 3) -> Tuple[List[Dict[str, Any]], TokenUsage]:
-        """
-        ユーザーのタスクを複数のサブタスクに分解
-        
-        Args:
-            user_task: ユーザーが指示したタスク
-            num_executors: 使用可能な実行者AIの数
-        
-        Returns:
-            サブタスクのリスト
-        """
-        planning_prompt = f"""あなたはタスクプランナーです。ユーザーから与えられたタスクを、{num_executors}個の実行者AIが協力して実行できるように、適切なサブタスクに分解してください。
+    @staticmethod
+    def _build_planning_prompt(user_task: str, num_executors: int) -> str:
+        """プランニング用プロンプトを構築"""
+        return f"""あなたはタスクプランナーです。ユーザーから与えられたタスクを、{num_executors}個の実行者AIが協力して実行できるように、適切なサブタスクに分解してください。
 
 ユーザーのタスク:
 {user_task}
@@ -59,23 +52,35 @@ class TaskPlanner(AgentCallerBase):
 - 上記のJSON形式のみを返し、説明文や追加のテキストは不要です
 - 必ず{num_executors}個のタスクを作成してください
 """
+    
+    async def plan_tasks(self, user_task: str, num_executors: int = 3) -> Tuple[List[Dict[str, Any]], TokenUsage]:
+        """
+        ユーザーのタスクを複数のサブタスクに分解
         
-        # エージェントを呼び出し（基底クラスで応答と使用量を取得）
+        Args:
+            user_task: ユーザーが指示したタスク
+            num_executors: 使用可能な実行者AIの数
+        
+        Returns:
+            (サブタスクのリスト, トークン使用量)
+        """
+        planning_prompt = self._build_planning_prompt(user_task, num_executors)
         response, usage = await self._call_agent_with_usage(self.planner_agent, planning_prompt)
         
         # JSONを抽出
         tasks = self._parse_json_response(response)
         
         if not tasks:
+            sep = "=" * SEPARATOR_LENGTH
             error_msg = (
-                f"\n{'='*60}\n"
-                f"エラー: プランナーがタスクを生成できませんでした\n"
-                f"{'='*60}\n"
-                f"プランナーの応答からJSON形式のタスクリストを抽出できませんでした。\n"
+                f"\n{sep}\n"
+                "エラー: プランナーがタスクを生成できませんでした\n"
+                f"{sep}\n"
+                "プランナーの応答からJSON形式のタスクリストを抽出できませんでした。\n"
                 f"\n応答内容（最初の500文字）:\n{response[:500]}\n"
-                f"\n期待される形式:\n"
-                f'```json\n{{"tasks": [{{"id": "task-1", "description": "...", "priority": 1}}]}}\n```\n'
-                f"{'='*60}\n"
+                "\n期待される形式:\n"
+                '```json\n{"tasks": [{"id": "task-1", "description": "...", "priority": 1}]}\n```\n'
+                f"{sep}\n"
             )
             raise ValueError(error_msg)
         
